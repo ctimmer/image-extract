@@ -37,7 +37,7 @@ import json
 from modules.ili9341 import Display, color565
 #from modules.xglcd_font import XglcdFont
 
-USE_SDCARD = False
+USE_SDCARD = True
 
 from image_extract import ImageExtract
 

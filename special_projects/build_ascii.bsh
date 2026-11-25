@@ -1,0 +1,6 @@
+#
+
+python ../build_image_file.py --output extracts/ascii_20.bin -t 100 20 images/ascii/*
+python ../build_image_file.py --output extracts/ascii_30.bin -t 100 30 images/ascii/*
+
+

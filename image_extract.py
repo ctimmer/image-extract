@@ -40,6 +40,7 @@ class ImageExtract :
     """
     buffer = None             # allocated bytearray for image readinto
     buffer_view = None        # memory_view for partial reads
+    buffer_image_length = 0   # no image loaded
 
     def __init__ (self ,
                   image_file_name : str = None
@@ -55,19 +56,20 @@ class ImageExtract :
         self.image_config = None
         self.image_count = 0
         self.image_default_index = None
+        self.image_error = None, None, None   # img, width, height
         self.initialize_image_file (image_file_name)
 
     def allocate_buffer (self,
                          buffer_size) :
         if ImageExtract.buffer is not None :
             if buffer_size <= len (ImageExtract.buffer) :
-                return buffer_size
-            else :
-                ImageExtract.buffer_view = None
-                ImageExtract.buffer = None
-                gc.collect ()
+                return buffer_size     # Nothing changed
+            ImageExtract.buffer_view = None
+            ImageExtract.buffer = None
+            gc.collect ()    # attemp to reclaim memory
         ImageExtract.buffer = bytearray (buffer_size)
         ImageExtract.buffer_view = memoryview (ImageExtract.buffer)
+        ImageExtract.buffer_image_length = 0
 
     def initialize_image_file (self ,
                                 image_file_name : str) :
@@ -141,17 +143,22 @@ class ImageExtract :
         return self.image_config ["images"][image_idx]
     
     def get_image (self ,
-                   image_idx : int) :
+                   image_idx : int ,
+                   no_default_image = False) :
         #print ("get_image")
         image_data = self.get_image_data (image_idx)
         if image_data is None :
+            if no_default_image :
+                return self.image_error
             return self.get_default_image ()
+        #
         img_length = image_data ["l"]
         self.image_file.seek (image_data ["pos"])
         read_length = self.image_file.readinto (ImageExtract.buffer_view [:img_length])
-        return (ImageExtract.buffer_view [:image_data ["l"]],
-                image_data ["w"],
-                image_data ["h"])
+        ImageExtract.buffer_image_length = img_length
+        return ImageExtract.buffer_view [:image_data ["l"]], \
+                image_data ["w"], \
+                image_data ["h"]
     
     def get_image_id (self,
                         image_id : str) :
@@ -169,20 +176,29 @@ class ImageExtract :
     def set_default_image_id (self,
                               image_id : str) :
         if image_id not in self.image_config ["image_ids"] :
-            return None
+            return self.image_error
         return self.set_default_image (self.image_config ["image_ids"][image_id])
+
+    def get_image_id_index (self, image_id : str) :
+        if image_id in self.image_config ["image_ids"] :
+            return self.image_config [image_id]
+        return None
+
     def get_default_image (self) :
         if self.image_default_index is None :
-            return None
+            return self.image_error
+        return self.get_image (self.image_default_index, no_default_image = True)
+        # TEST
         image_data = self.get_image_data (self.image_default_index)
         if image_data is None :
-            return None
+            return self.image_error
         img_length = image_data ["l"]
         self.image_file.seek (image_data ["pos"])
         read_length = self.image_file.readinto (ImageExtract.buffer_view [:img_length])
-        return (ImageExtract.buffer_view [:image_data ["l"]],
-                image_data ["w"],
-                image_data ["h"])
+        ImageExtract.buffer_image_length = img_length
+        return ImageExtract.buffer_view [:image_data ["l"]], \
+                image_data ["w"], \
+                image_data ["h"]
 
     def __getitem__ (self, key) :
         """Returns raw image of key
@@ -201,7 +217,7 @@ class ImageExtract :
             return self.get_image_id (key)  # image id
         elif isinstance (key, int) :
             return self.get_image (key)     # image index
-        return None
+        return self.image_error
     def show (self) :
         for _, (img_id, image_idx) in enumerate (self.image_config ["image_ids"].items ()) :
             print (img_id, image_idx)

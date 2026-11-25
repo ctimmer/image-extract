@@ -1,0 +1,7 @@
+#
+
+python ../build_image_file.py --output extracts/nixie_30.bin -t 100 30 images/nixie/*
+
+python ../build_image_file.py --output extracts/nixie_50.bin -t 100 50 images/nixie/*
+
+
