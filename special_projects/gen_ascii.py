@@ -24,16 +24,16 @@
 #
 ################################################################################
 #
-"""Builds image files for characters (32-126) from ttf font in png format
+"""Builds image files for characters (32-126) from ttf/otf font in png format
 
 Args:
     --fd: Font directory
-    --fn: Font file name (ttf)
+    --fn: Font file name (ttf/otf)
     --bg r g b: Background color (default: white)
     --fg r g b: Forground (text) color (default: black)
     -b.--borders w h: sets border width (pixels) for width and height
     -u,--undither: Turns off dithering (default: false)
-    -f,--fixed: Processes fixed pitch fonts (default: proportonal)
+    -f,--fixed: Processes fixed pitch fonts (default: proportional)
 
 """
 import os
@@ -77,7 +77,7 @@ def parse_arguments () :
     global CODE_RANGE
     WHITE = (255,255,255)
     BLACK = (0,0,0)
-    parser = argparse.ArgumentParser(description="merge images files to raw file.")
+    parser = argparse.ArgumentParser(description="Build image files from font.")
     #
     '''
     parser.add_argument ("--output",
@@ -88,7 +88,7 @@ def parse_arguments () :
     parser.add_argument ("-b",
                         "--borders" ,
                         nargs=2 ,
-                        default=(0,2) ,
+                        default=(4,2) ,
                         type=int ,
                         help="borders w, h")
     parser.add_argument('-u', '--undither',
@@ -274,8 +274,8 @@ def generate_variable () :
         if UNDITHER :
             undither (img)
         file_stem = f"{code:03d}"
-        if code == 127 :
-            file_stem = "invalid"
+        #if code == 127 :
+        #    file_stem = "invalid"
         img.save(f"images/ascii/{file_stem}.png")
 
 ################################################################################
@@ -286,11 +286,6 @@ parse_arguments ()
 
 os.makedirs (OUTPUT_DIR, exist_ok=True)
 font_path = f"{FONT_DIR}/{FONT_NAME}"
-#font_path = f"{FONT_DIR}/SpaceMono-Regular.ttf"
-#font_path = f"{FONT_DIR}/SpaceMono-Bold.ttf"
-#font_path = f"{FONT_DIR}/FreeMonoBold.ttf"  #
-#font_path = f"{FONT_DIR}/Pacifico.ttf"
-#font_path = f"{FONT_DIR}/WebSymbols-Regular.otf"
 
 FONT = ImageFont.truetype(font_path, FONT_SIZE)
 
