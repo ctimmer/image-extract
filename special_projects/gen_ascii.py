@@ -34,6 +34,7 @@ Args:
     -b.--borders w h: sets border width (pixels) for width and height
     -u,--undither: Turns off dithering (default: false)
     -f,--fixed: Processes fixed pitch fonts (default: proportional)
+    --working_font_size: Internal font size use to generate font images
 
 """
 import os
@@ -48,7 +49,7 @@ FG_COLOR = None              # forground (text)
 FONT_DIR = None              # font directory
 FONT_NAME = None             # ttf file name
 FONT = None
-FONT_SIZE = 200
+FONT_SIZE = None
 FIXED_PITCH = None           # bool default: False
 CROP_WIDTH_BORDER = None     # pixeld default: 2
 CROP_HEIGHT_BORDER = None    # pixels default: 2
@@ -57,14 +58,17 @@ OUTPUT_DIR = "images/ascii"  # image files go here
 
 IMAGE_WIDTH = 800            # big enough to fit any font
 IMAGE_HEIGHT = 600
-TEXT_X = 30                  # font image position
+TEXT_X = 30          # font image position to add borders around font image
 TEXT_Y = 30
 
 CODE_MIN = 32
 CODE_MAX = 127
-CODE_RANGE = [CODE_MIN, CODE_MAX]
+CODE_RANGE = None # [CODE_MIN, CODE_MAX]
 
 def parse_arguments () :
+    """parse command line arguments and set up image build parameters
+    """
+    # globals will be updated
     global args
     global BG_COLOR
     global FG_COLOR
@@ -75,6 +79,7 @@ def parse_arguments () :
     global FIXED_PITCH
     global UNDITHER
     global CODE_RANGE
+    global FONT_SIZE
     WHITE = (255,255,255)
     BLACK = (0,0,0)
     parser = argparse.ArgumentParser(description="Build image files from font.")
@@ -117,16 +122,16 @@ def parse_arguments () :
                         default=(0, 0, 0) ,        # BLACK
                         type=int ,
                         help="Forground (text) color r, g, b")
+    parser.add_argument ("--working_font_size" ,
+                        default=200 ,              # font size
+                        type=int ,
+                        help="Internal working font size")
     parser.add_argument ("--code_range" ,
                         nargs=2 ,
                         default=(CODE_MIN, CODE_MAX) ,        # BLACK
                         type=int ,
                         help="Forground (text) color r, g, b")
-    '''
-    parser.add_argument ("files",
-                        nargs="+",
-                        help="One or more input files")
-    '''
+
     # Set the parameter variables
     args = parser.parse_args()
     BG_COLOR = (args.bg [0], args.bg [1], args.bg [2])
@@ -138,6 +143,7 @@ def parse_arguments () :
     FIXED_PITCH = args.fixed
     UNDITHER = args.undither
     CODE_RANGE = [args.code_range [0], args.code_range [1]]
+    FONT_SIZE = args.working_font_size
     #
     print ("Background color", BG_COLOR)
     print ("Forground color", FG_COLOR)
@@ -154,8 +160,25 @@ def parse_arguments () :
     if UNDITHER :
         if FG_COLOR != BLACK :
             raise ValueError("Undither only works with FG=BLACK.")
+    if CODE_RANGE [0] < CODE_MIN \
+    or CODE_RANGE [1] > CODE_MAX \
+    or CODE_RANGE [0] >= CODE_RANGE [1] :
+        raise ValueError("Invalid code_range.")
 
 def find_char_pos (img) :
+    """returns upper left, lower right coordinates of font character
+
+    Args:
+        img: Image object containing single font character
+        
+    Returns:
+        x_min: upper left x pixel
+        y_min: upper left y pixel
+        x_max: lower right x pixel
+        y_max: lower right y pixel
+    Note:
+        x_min will be None for blank image
+    """
     x_min = None
     y_min = None
     x_max = 0
@@ -199,6 +222,16 @@ def undither (img) :
                 pixels [w_idx, h_idx] = BG_COLOR
 
 def get_char_image_range () :
+    """returns minimum x,y and maximum x,y coordinates of all font characters
+        
+    Returns:
+        x_min: minimum x pixel
+        y_min: minimum y pixel
+        x_max: maximum x pixel
+        y_max: maximum y pixel
+    Note:
+        x_min will be None if all images are blank
+    """
     char_x_min = None
     char_y_min = None
     char_x_max = 0
@@ -230,27 +263,29 @@ def get_char_image_range () :
     return char_x_min, char_y_min, char_x_max, char_y_max
 
 def generate_fixed () :
+    """Generate images that are all the same size
+    Typically used with fixed pitch fonts
+    """
     x_min, y_min, x_max, y_max = get_char_image_range ()
     crop = (x_min - CROP_WIDTH_BORDER ,
             y_min - CROP_HEIGHT_BORDER ,
             x_max + CROP_WIDTH_BORDER ,
             y_max + CROP_HEIGHT_BORDER)
-    #print ("crop:",crop)
     for code in range (*CODE_RANGE):
-        char = chr(code)
+        char = chr (code)
         img = Image.new("RGB", (IMAGE_WIDTH, IMAGE_HEIGHT), color = BG_COLOR) 
         draw = ImageDraw.Draw (img)
-        draw.text((TEXT_X, TEXT_Y), char, font = FONT, fill = FG_COLOR)
-        #find_char_pos (img)
+        draw.text ((TEXT_X, TEXT_Y), char, font = FONT, fill = FG_COLOR)
         img = img.crop (crop)
         if UNDITHER :
             undither (img)
         file_stem = f"{code:03d}"
-        if code == 127 :
-            file_stem = "invalid"
         img.save(f"images/ascii/{file_stem}.png")
 
 def generate_variable () :
+    """Generate images that are the same height with widths based on char width
+    Typically used with proportional fonts
+    """
     char_x_min, char_y_min, char_x_max, char_y_max = get_char_image_range ()
     space_width = (char_y_max - char_y_min) // 4
     for code in range (*CODE_RANGE):
@@ -269,13 +304,10 @@ def generate_variable () :
                     char_y_min - CROP_HEIGHT_BORDER ,
                     x_max + CROP_WIDTH_BORDER ,
                     char_y_max + CROP_HEIGHT_BORDER)
-        #print ("crop:",crop)
         img = img.crop (crop)
         if UNDITHER :
             undither (img)
         file_stem = f"{code:03d}"
-        #if code == 127 :
-        #    file_stem = "invalid"
         img.save(f"images/ascii/{file_stem}.png")
 
 ################################################################################
@@ -286,7 +318,6 @@ parse_arguments ()
 
 os.makedirs (OUTPUT_DIR, exist_ok=True)
 font_path = f"{FONT_DIR}/{FONT_NAME}"
-
 FONT = ImageFont.truetype(font_path, FONT_SIZE)
 
 if FIXED_PITCH :

@@ -47,10 +47,7 @@ from modules.ili9341 import Display, color565
 from image_extract import ImageExtract
 
 USE_SDCARD = True
-PATH = ""
-
-if USE_SDCARD :
-    PATH = "/sd"
+PATH = ""       # changed by initialize_sdcard
 
 # Regular
 image_ascii_20 = None
@@ -124,6 +121,7 @@ SD_CS_PIN = 5
 
 def initialize_sdcard (mount_dir = "/sd") :
     #print ("initialize_sdcard")
+    global PATH
     if not USE_SDCARD :
         return
     from machine import SDCard
@@ -141,6 +139,7 @@ def initialize_sdcard (mount_dir = "/sd") :
         print (e)
         return None
     #gc.collect ()
+    PATH = "/sd"
     return mount_dir
 
 # end initialize_sdcard
@@ -159,7 +158,7 @@ def display_text (image_ascii, text, x, y, colors = None) :
         img, width, height = image_ascii [char]  # (img, width, height)
         if img is not None :
             if colors is not None :
-                image_change_colors_16 (img, width, height, colors)
+                image_ascii.change_image_colors (colors)
             if x_pos + width >= DISPLAY_WIDTH :
                 x_pos = x
                 y_pos += height
@@ -266,8 +265,8 @@ def test_decimal (suffix = ".00") :
         ["GOOG", DecimalNumber ("271.70")] ,
         ["GOLD", DecimalNumber ("3539.98")] ,
         ["SILVER", DecimalNumber ("41.73")] ,
-        ["CURT", DecimalNumber ("1945.55")] ,
-        ["FRAUD", DecimalNumber ("101.67")]
+        ["CURT", DecimalNumber ("1950.11")] ,
+        ["BITCUR", DecimalNumber ("200101.67")]
         ]
     display.clear (BROWN)
     ticker_x = 5
@@ -326,8 +325,8 @@ image_nixie_30 = ImageExtract (f"{PATH}/nixie_30.bin")
 #image_ascii_20.show ()
 
 # Ascii images
-#image_ascii_30 = ImageExtract (f"{PATH}/ascii_30.bin")
-image_ascii_30 = ImageExtract (f"{PATH}/inter_30.bin")
+image_ascii_30 = ImageExtract (f"{PATH}/ascii_30.bin")
+#image_ascii_30 = ImageExtract (f"{PATH}/inter_30.bin")
 image_ascii_20 = ImageExtract (f"{PATH}/ascii_20.bin")
 
 for ascii_obj in [image_ascii_20, image_ascii_30] :
@@ -373,7 +372,6 @@ for val, format_str in [
 time.sleep (5)
 
 test_decimal ()
-#test_decimal (".0000")
        
 image_ascii_20.shut_down ()
 image_ascii_30.shut_down ()

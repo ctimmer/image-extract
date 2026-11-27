@@ -41,6 +41,7 @@ class ImageExtract :
     buffer = None             # allocated bytearray for image readinto
     buffer_view = None        # memory_view for partial reads
     buffer_image_length = 0   # no image loaded
+    buffer_image_index = None
 
     def __init__ (self ,
                   image_file_name : str = None
@@ -61,6 +62,12 @@ class ImageExtract :
 
     def allocate_buffer (self,
                          buffer_size) :
+        """Allocates bytearray buffer, increases buffuer size if needed
+
+        Args:
+            buffer_size - minimum buffer size needed
+                buffer size will not be reduced.
+        """
         if ImageExtract.buffer is not None :
             if buffer_size <= len (ImageExtract.buffer) :
                 return buffer_size     # Nothing changed
@@ -70,6 +77,8 @@ class ImageExtract :
         ImageExtract.buffer = bytearray (buffer_size)
         ImageExtract.buffer_view = memoryview (ImageExtract.buffer)
         ImageExtract.buffer_image_length = 0
+        ImageExtract.buffer_image_index = None
+        return buffer_size
 
     def initialize_image_file (self ,
                                 image_file_name : str) :
@@ -83,8 +92,6 @@ class ImageExtract :
             None failure
 
         """
-        #print ("initialize_image_file")
-
         self.image_file = None
         self.image_config = None
         self.image_count = 0
@@ -117,6 +124,13 @@ class ImageExtract :
                     old_id : str ,
                     new_id : str ,
                     delete_old_id : bool = True) :
+        """Adds new image id
+
+        Args:
+            old_id: Existing id
+            new_id: New id to be added
+            delete_old_id: True deletes old id entry
+        """
         if old_id not in self.image_config ["image_ids"] :
             print ("missing:", old_id)
             return None
@@ -156,10 +170,61 @@ class ImageExtract :
         self.image_file.seek (image_data ["pos"])
         read_length = self.image_file.readinto (ImageExtract.buffer_view [:img_length])
         ImageExtract.buffer_image_length = img_length
+        ImageExtract.buffer_image_index = image_idx
         return ImageExtract.buffer_view [:image_data ["l"]], \
-                image_data ["w"], \
-                image_data ["h"]
-    
+                                        image_data ["w"], \
+                                        image_data ["h"]
+    def change_image_colors (self, color_dict) :
+        """Change the buffer colors
+
+        Args :
+            color_dict format (rgb565) :
+                {
+                color1 : newcolor1 ,
+                color2 : newcolor2 ,
+                color3 : newcolor3 ,
+                ...
+                color_n : newcolor_n ,
+                }
+        """
+        if ImageExtract.buffer_view is None :
+            return None
+        #
+        img = ImageExtract.buffer
+        length = len (ImageExtract.buffer_view) // 2 # 16 bit
+        for img_idx in range (0, length, 2) :
+            buffer_color = (img [img_idx] << 8) | img [img_idx+1]
+            if buffer_color in color_dict :
+                new_color = color_dict [buffer_color]
+                img [img_idx] = (new_color & 0xff00) >> 8
+                img [img_idx + 1] = new_color & 0xff
+        #
+        return ImageExtract.buffer_view
+
+    def rotate_image_180 (self) :
+        """Rotate the buffer image 180 degrees
+        """
+        if ImageExtract.buffer_view is None :
+            return None
+        img = ImageExtract.buffer      # bytearray buffer
+        pixel_temp = bytearray (2)     # bytes per pixel
+        top_pixel_idx = 0              # first pixel
+        bot_pixel_idx = len (ImageExtract.buffer_view) - 2  # last pixel
+        while bot_pixel_idx > top_pixel_idx :
+            # save top pixel
+            pixel_temp [0] = img [top_pixel_idx]
+            pixel_temp [1] = img [top_pixel_idx + 1]
+            # bottom pixel to top pixel
+            img [top_pixel_idx] = img [bot_pixel_idx]
+            img [top_pixel_idx + 1] = img [bot_pixel_idx + 1]
+            # save pixel to bottom pixel
+            img [bot_pixel_idx] = pixel_temp [0]
+            img [bot_pixel_idx + 1] = pixel_temp [1]
+            top_pixel_idx += 2
+            bot_pixel_idx -= 2
+        #
+        return ImageExtract.buffer_view
+
     def get_image_id (self,
                         image_id : str) :
         if image_id not in self.image_config ["image_ids"] :
@@ -188,17 +253,6 @@ class ImageExtract :
         if self.image_default_index is None :
             return self.image_error
         return self.get_image (self.image_default_index, no_default_image = True)
-        # TEST
-        image_data = self.get_image_data (self.image_default_index)
-        if image_data is None :
-            return self.image_error
-        img_length = image_data ["l"]
-        self.image_file.seek (image_data ["pos"])
-        read_length = self.image_file.readinto (ImageExtract.buffer_view [:img_length])
-        ImageExtract.buffer_image_length = img_length
-        return ImageExtract.buffer_view [:image_data ["l"]], \
-                image_data ["w"], \
-                image_data ["h"]
 
     def __getitem__ (self, key) :
         """Returns raw image of key
@@ -218,6 +272,7 @@ class ImageExtract :
         elif isinstance (key, int) :
             return self.get_image (key)     # image index
         return self.image_error
+
     def show (self) :
         for _, (img_id, image_idx) in enumerate (self.image_config ["image_ids"].items ()) :
             print (img_id, image_idx)

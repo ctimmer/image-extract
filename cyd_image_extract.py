@@ -134,10 +134,10 @@ display = initialize_display ()
 initialize_sdcard ()
 
 # Regular
-image_extract_150 = ImageExtract ("/images_150.bin")
+image_extract_150 = ImageExtract ("/sd/images_150.bin")
 # Alternate
 image_extract_100 = ImageExtract ()
-image_extract_100.initialize_image_file ("/images_100.bin")
+image_extract_100.initialize_image_file ("/sd/images_100.bin")
 
 # SD Card:
 #image_extract_150 = ImageExtract ("/sd/images_150.bin")

@@ -32,6 +32,7 @@ import os
 from machine import SPI, Pin
 
 import time
+import random
 import json
 
 from modules.ili9341 import Display, color565
@@ -144,6 +145,49 @@ def display_text (text, image_ascii, x, y) :
             display.draw_sprite (img [0], x_pos, y_pos, img [1], img [2])
             x_pos += img [1]
 
+def flip_image (img, width, height) :
+    pixel_temp = bytearray (2)
+    top_pixel_idx = 0              # first pixel
+    bot_pixel_idx = len (img) - 2  # last pixel
+    while bot_pixel_idx > top_pixel_idx :
+        # save top pixel
+        pixel_temp [0] = img [top_pixel_idx]
+        pixel_temp [1] = img [top_pixel_idx + 1]
+        # bottom pixel to top pixel
+        img [top_pixel_idx] = img [bot_pixel_idx]
+        img [top_pixel_idx + 1] = img [bot_pixel_idx + 1]
+        # save pixel to bottom pixel
+        img [bot_pixel_idx] = pixel_temp [0]
+        img [bot_pixel_idx + 1] = pixel_temp [1]
+        top_pixel_idx += 2
+        bot_pixel_idx -= 2
+    
+def display_tarot (image_tarot,
+                    x = 0,
+                    y = 0) :
+    cards_displayed = []
+    x_pos = x
+    y_pos = y
+    for _ in range (3) :
+        while True :
+            card_idx = random.randint (0,21)
+            if card_idx not in cards_displayed :
+                break
+        cards_displayed.append (card_idx)
+        img, width, height = image_tarot [card_idx]  # (img, width, height)
+        if img is not None :
+            if True : # random.randint (0, 1) == 1 :
+                flip_image (img, width, height)
+            if x_pos + width >= DISPLAY_WIDTH :
+                x_pos = x
+                y_pos += height + 4
+                if (y_pos + height) >= DISPLAY_HEIGHT :
+                    return None
+            display.draw_sprite (img, x_pos, y_pos, width, height)
+            x_pos += width + 4
+        else :
+            return None
+
 ################################################################################
 # MAIN
 ################################################################################
@@ -154,12 +198,20 @@ display = initialize_display ()
 initialize_sdcard ()
 
 # Regular
+tarot_150 = ImageExtract (f"{PATH}/tarot_150.bin")
 image_ascii_20 = ImageExtract (f"{PATH}/ascii_20.bin")
-#image_ascii_30 = ImageExtract (f"{PATH}/ascii_30.bin")
+image_ascii_30 = ImageExtract (f"{PATH}/ascii_30.bin")
+tarot_50 = ImageExtract (f"{PATH}/tarot_50.bin")
+tarot_100 = ImageExtract (f"{PATH}/tarot_100.bin")
+#for start_idx in range (0, 100, 3) :
+display.clear (BLACK)
+display_tarot (tarot_150)
+
+sys.exit ()
 #image_ascii_30 = ImageExtract (f"{PATH}/pacifico_30.bin")
 #image_ascii_30 = ImageExtract (f"{PATH}/websymbols_20.bin")
 #image_ascii_30 = ImageExtract (f"{PATH}/armio_20.bin")
-image_ascii_30 = ImageExtract (f"{PATH}/inter_30.bin")
+#image_ascii_30 = ImageExtract (f"{PATH}/inter_30.bin")
 
 #image_extract_150.show ()
 for font in [image_ascii_20, image_ascii_30] :
