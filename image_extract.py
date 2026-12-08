@@ -154,7 +154,7 @@ class ImageExtract :
         if image_idx < 0 \
         or image_idx >= self.image_count :
             return None
-        return self.image_config ["images"][image_idx]
+        return self.image_config ["images"][image_idx].copy()
     
     def get_image (self ,
                    image_idx : int ,
@@ -174,6 +174,7 @@ class ImageExtract :
         return ImageExtract.buffer_view [:image_data ["l"]], \
                                         image_data ["w"], \
                                         image_data ["h"]
+
     def change_image_colors (self, color_dict) :
         """Change the buffer colors
 
@@ -203,10 +204,17 @@ class ImageExtract :
 
     def rotate_image_180 (self) :
         """Rotate the buffer image 180 degrees
+        Args: none
+        
+        Returns:
+            buffer image - For displaying
+            width - image width
+            height - image height
         """
         if ImageExtract.buffer_view is None :
-            return None
+            return self.image_error
         img = ImageExtract.buffer      # bytearray buffer
+        image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
         pixel_temp = bytearray (2)     # bytes per pixel
         top_pixel_idx = 0              # first pixel
         bot_pixel_idx = len (ImageExtract.buffer_view) - 2  # last pixel
@@ -223,7 +231,32 @@ class ImageExtract :
             top_pixel_idx += 2
             bot_pixel_idx -= 2
         #
-        return ImageExtract.buffer_view
+        return ImageExtract.buffer_view [:image_data ["l"]], \
+                                        image_data ["w"], \
+                                        image_data ["h"]
+
+    def center_image (self, width, height) :
+        """Center buffer image in width,height display field
+        Args:
+            width: width of display field.
+            height: height if display field.
+            
+        Returns:
+            x_offset - Offset required to center image horizontially
+            y_offset - Offset required to center image vertically
+        """
+        if ImageExtract.buffer_image_index is None :
+            return None, None
+        image_data = self.get_image_data (ImageExtract.buffer_image_index)
+        if image_data is None :
+            return None, None
+        x_offset = 0
+        y_offset = 0
+        if image_data ["w"] < width :
+            x_offset = (width - image_data ["w"]) // 2
+        if image_data ["h"] < height :
+            y_offset = (height - image_data ["h"]) // 2
+        return x_offset, y_offset
 
     def get_image_id (self,
                         image_id : str) :
@@ -281,8 +314,6 @@ class ImageExtract :
             width = image_data ["w"]
             height = image_data ["h"]
             print (f"  {length} {width} {height}")
-
-                   # error
 
     def shut_down (self) :
         if self.image_file is not None :

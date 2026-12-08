@@ -30,7 +30,7 @@ Args:
     --fd: Font directory
     --fn: Font file name (ttf/otf)
     --bg r g b: Background color (default: white)
-    --fg r g b: Forground (text) color (default: black)
+    --fg r g b: Foreground (text) color (default: black)
     -b.--borders w h: sets border width (pixels) for width and height
     -u,--undither: Turns off dithering (default: false)
     -f,--fixed: Processes fixed pitch fonts (default: proportional)
@@ -41,11 +41,11 @@ import os
 import argparse
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_NAME_DEFAULT = "Arimo-Regular.ttf"
+FONT_NAME_DEFAULT = "SpaceMono-Bold.ttf"
 
 args = None
 BG_COLOR = None              # background
-FG_COLOR = None              # forground (text)
+FG_COLOR = None              # foreground (text)
 FONT_DIR = None              # font directory
 FONT_NAME = None             # ttf file name
 FONT = None
@@ -54,7 +54,7 @@ FIXED_PITCH = None           # bool default: False
 CROP_WIDTH_BORDER = None     # pixeld default: 2
 CROP_HEIGHT_BORDER = None    # pixels default: 2
 UNDITHER = None              # bool default: False
-OUTPUT_DIR = "images/ascii"  # image files go here
+IMAGE_DIR = None             # image file goes here
 
 IMAGE_WIDTH = 800            # big enough to fit any font
 IMAGE_HEIGHT = 600
@@ -79,17 +79,13 @@ def parse_arguments () :
     global FIXED_PITCH
     global UNDITHER
     global CODE_RANGE
+    global IMAGE_DIR
     global FONT_SIZE
     WHITE = (255,255,255)
     BLACK = (0,0,0)
+    #
     parser = argparse.ArgumentParser(description="Build image files from font.")
     #
-    '''
-    parser.add_argument ("--output",
-                        nargs="?",
-                        default="image_extract.bin",
-                        help="Optional output file")
-    '''
     parser.add_argument ("-b",
                         "--borders" ,
                         nargs=2 ,
@@ -116,21 +112,25 @@ def parse_arguments () :
                         nargs=3 ,
                         default=(255, 255, 255) ,  # WHITE
                         type=int ,
-                        help="Background color r, g, b")
+                        help="Background color: r g b")
     parser.add_argument ("--fg" ,
                         nargs=3 ,
                         default=(0, 0, 0) ,        # BLACK
                         type=int ,
-                        help="Forground (text) color r, g, b")
+                        help="Foreground (text) color: r g b")
     parser.add_argument ("--working_font_size" ,
-                        default=200 ,              # font size
+                        default=200 ,                   # font size
                         type=int ,
                         help="Internal working font size")
     parser.add_argument ("--code_range" ,
                         nargs=2 ,
-                        default=(CODE_MIN, CODE_MAX) ,        # BLACK
+                        default=(CODE_MIN, CODE_MAX) ,  # All printable
                         type=int ,
-                        help="Forground (text) color r, g, b")
+                        help="Foreground (text) color: r g b")
+    parser.add_argument('-id', '--image_directory',        # output image dir
+                        type=str ,
+                        default="images/ascii" ,
+                        help='Output image directory')
 
     # Set the parameter variables
     args = parser.parse_args()
@@ -144,16 +144,18 @@ def parse_arguments () :
     UNDITHER = args.undither
     CODE_RANGE = [args.code_range [0], args.code_range [1]]
     FONT_SIZE = args.working_font_size
+    IMAGE_DIR = args.image_directory
     #
-    print ("Background color", BG_COLOR)
-    print ("Forground color", FG_COLOR)
-    print ("Font directory", FONT_DIR)
-    print ("Font file name:", FONT_NAME)
-    print ("Fixed pitch:", FIXED_PITCH)
-    print ("Crop width border:", CROP_WIDTH_BORDER)
-    print ("Crop height border:", CROP_HEIGHT_BORDER)
-    print ("Undither:", UNDITHER)
-    print ("Code range:", CODE_RANGE)
+    print ("Background color......", BG_COLOR)
+    print ("Foreground color......", FG_COLOR)
+    print ("Font directory........", FONT_DIR)
+    print ("Font file name........", FONT_NAME)
+    print ("Fixed pitch...........", FIXED_PITCH)
+    print ("Crop width border.....", CROP_WIDTH_BORDER)
+    print ("Crop height border....", CROP_HEIGHT_BORDER)
+    print ("Image directory.......", IMAGE_DIR)
+    print ("Undither..............", UNDITHER)
+    print ("Code range............", CODE_RANGE)
     # Sanity checks
     if BG_COLOR == FG_COLOR :
         raise ValueError("BG color can't be the same as FG color.")
@@ -316,7 +318,7 @@ def generate_variable () :
 
 parse_arguments ()
 
-os.makedirs (OUTPUT_DIR, exist_ok=True)
+os.makedirs (IMAGE_DIR, exist_ok=True)
 font_path = f"{FONT_DIR}/{FONT_NAME}"
 FONT = ImageFont.truetype(font_path, FONT_SIZE)
 

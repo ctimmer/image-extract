@@ -29,7 +29,7 @@
 #
 
 import os
-from machine import SPI, Pin
+from machine import Pin, SPI, SoftSPI
 
 import time
 import random
@@ -37,6 +37,7 @@ import json
 
 from modules.ili9341 import Display, color565
 #from modules.xglcd_font import XglcdFont
+from modules.xpt2046 import Touch
 
 from image_extract import ImageExtract
 
@@ -61,6 +62,13 @@ DISPLAY_HEIGHT = 240
 DISPLAY_ROTATION = 90
 DISPLAY_WIDTH = 320
 DISPLAY_HEIGHT = 240
+#TOUCH_SoftSPI
+TOUCH_BAUDRATE = 1_000_000
+TOUCH_SCK_PIN = 25
+TOUCH_MOSI_PIN = 32
+TOUCH_MISO_PIN = 39
+TOUCH_CS_PIN = 33
+TOUCH_INT_PIN = 36
 #
 WHITE = color565 (255,255,255)
 BLACK = color565 (0,0,0)
@@ -70,16 +78,27 @@ BLUE = color565 (0,0,255)
 BROWN = color565 (165,42,42)
 YELLOW = color565 (255, 255, 0)
 YELLOW_ORANGE = color565 (255,179,67)
+#
+touch_x = None
+touch_y = None
+# 3. Callback function triggered on touch interrupt
+def handle_touch(x, y):
+    global touch_x
+    global touch_y
+    if touch_x is None :
+        touch_x = x
+        touch_y = y
+        print(f"Touch detected at X: {x}, Y: {y}")
 
 def initialize_display () :
     #print ("initialize_display")
     disp = None
     try :
-        spi = SPI(DISPLAY_SPI_ID ,
-                    baudrate = DISPLAY_BAUDRATE ,
-                    sck = Pin (DISPLAY_SCK_PIN) ,
-                    mosi = Pin (DISPLAY_MOSI_PIN))
-        disp = Display (spi = spi ,
+        spi_display = SPI(DISPLAY_SPI_ID ,
+                            baudrate = DISPLAY_BAUDRATE ,
+                            sck = Pin (DISPLAY_SCK_PIN) ,
+                            mosi = Pin (DISPLAY_MOSI_PIN))
+        disp = Display (spi = spi_display ,
                         cs = Pin (DISPLAY_CS_PIN) ,
                         dc = Pin (DISPLAY_DC_PIN) ,
                         rst = Pin (DISPLAY_RST_PIN) ,
@@ -89,9 +108,17 @@ def initialize_display () :
         # Turn on display backlight
         backlight = Pin(DISPLAY_BACKLIGHT_PIN, Pin.OUT)
         backlight.on()
+        # 
+        spi_touch = SoftSPI (baudrate = TOUCH_BAUDRATE,
+                            sck = Pin (TOUCH_SCK_PIN),
+                            mosi = Pin (TOUCH_MOSI_PIN),
+                            miso = Pin (TOUCH_MISO_PIN))
+        touch = Touch(spi_touch,
+                      cs = Pin (TOUCH_CS_PIN),
+                      int_pin = Pin (TOUCH_INT_PIN),
+                      int_handler = handle_touch)
     except Exception as e :
         print ("init display:", e)
-        pass
     gc.collect ()
     return disp
 
@@ -251,36 +278,49 @@ for font_obj in [image_ascii_20, image_ascii_30] :
 font = image_ascii_20
 tarot = tarot_150
 
-card_list = []
-while len (card_list) < 3 :
-    card_idx = random.randint (0,21)
-    if card_idx not in card_list :
-        card_list.append (card_idx)
+def display_setup () :
+    display.clear (WHITE)
+    display_text (font, "  Touch screen", 20, 10)
+    display_text (font, "for tarot reading", 20, 30)
+    
+def display_reading () :
+    card_list = []
+    while len (card_list) < 3 :
+        card_idx = random.randint (0,21)
+        if card_idx not in card_list :
+            card_list.append (card_idx)
 
-display.clear (WHITE)
-display_text (font, "Your daily tarot reading", 30, 10)
-cards_flipped = display_tarot (tarot,
-                                card_list ,
-                                16 ,
-                                40 ,
-                                spacing = 26)
+    display.clear (WHITE)
+    display_text (font, "Your daily tarot reading", 30, 10)
+    cards_flipped = display_tarot (tarot,
+                                    card_list ,
+                                    16 ,
+                                    40 ,
+                                    spacing = 26)
 
-x_pos = 6
-y_pos = 200
-for list_idx, card_idx in enumerate (card_list) :
-    text = TAROT_IDS [card_idx]
-    text_len = len (text)
-    # Adjust text length
-    if text_len > 9 :
-        text = text [:9]
-    elif text_len < 9 :
-        text = text + " " * (9 - text_len)
-    color_change = None                    # card is right side up
-    if cards_flipped [list_idx] :
-        color_change = {WHITE : YELLOW}    # card is upside down
-    # display card name
-    display_text (font, text, x_pos, y_pos, color_change)
-    x_pos += 106
+    x_pos = 6
+    y_pos = 200
+    for list_idx, card_idx in enumerate (card_list) :
+        text = TAROT_IDS [card_idx]
+        text_len = len (text)
+        # Adjust text length
+        if text_len > 9 :
+            text = text [:9]
+        elif text_len < 9 :
+            text = text + " " * (9 - text_len)
+        color_change = None                    # card is right side up
+        if cards_flipped [list_idx] :
+            color_change = {WHITE : YELLOW}    # card is upside down
+        # display card name
+        display_text (font, text, x_pos, y_pos, color_change)
+        x_pos += 106
+
+display_setup ()
+while True :
+    if touch_x is not None :
+        display_reading ()
+        touch_y = None
+        touch_x = None
 
 image_ascii_20.shut_down ()
 image_ascii_30.shut_down ()

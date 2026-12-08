@@ -80,8 +80,8 @@ DISPLAY_BACKLIGHT_PIN = 21
 DISPLAY_WIDTH = 320
 DISPLAY_HEIGHT = 240
 DISPLAY_ROTATION = 90
-DISPLAY_WIDTH = 320
-DISPLAY_HEIGHT = 240
+#DISPLAY_WIDTH = 240
+#DISPLAY_HEIGHT = 320
 #
 def initialize_display () :
     #print ("initialize_display")
@@ -103,8 +103,6 @@ def initialize_display () :
         backlight.on()
     except Exception as e :
         print ("init display:", e)
-        pass
-    #gc.collect ()
     return disp
 
 # end initialize_display #
@@ -150,10 +148,10 @@ def display_text (image_ascii, text, x, y, colors = None) :
     x_pos = x
     y_pos = y
     height_max = 0
-    colors = {
-        TEXT_BG : BLUE ,
-        TEXT_COLOR : GREEN
-        }
+    #colors = {   # override for testing
+    #    TEXT_BG : BLUE ,
+    #    TEXT_COLOR : GREEN
+    #    }
     for char in text :
         img, width, height = image_ascii [char]  # (img, width, height)
         if img is not None :
@@ -322,13 +320,14 @@ initialize_sdcard ()
 # Nixie images
 image_nixie_50 = ImageExtract (f"{PATH}/nixie_50.bin")
 image_nixie_30 = ImageExtract (f"{PATH}/nixie_30.bin")
-#image_ascii_20.show ()
+#image_nixie_30.show ()
 
 # Ascii images
 image_ascii_30 = ImageExtract (f"{PATH}/ascii_30.bin")
 #image_ascii_30 = ImageExtract (f"{PATH}/inter_30.bin")
 image_ascii_20 = ImageExtract (f"{PATH}/ascii_20.bin")
 
+# Assign character id to image
 for ascii_obj in [image_ascii_20, image_ascii_30] :
     for code in range (32, 127):
         char = chr (code)

@@ -28,12 +28,9 @@
 # Cheap Yellow Display - ImageExtract demo
 #
 
+import time
 import os
 from machine import SPI, Pin
-
-import time
-import random
-import json
 
 from modules.ili9341 import Display, color565
 #from modules.xglcd_font import XglcdFont
@@ -42,9 +39,6 @@ from image_extract import ImageExtract
 
 USE_SDCARD = True
 PATH = ""
-
-if USE_SDCARD :
-    PATH = "/sd"
 
 #-------------------------------------------------------------------------------
 # DISPLAY initialize
@@ -109,6 +103,7 @@ SD_SCK_PIN = 18
 SD_CS_PIN = 5
 
 def initialize_sdcard (mount_dir = "/sd") :
+    global PATH
     #print ("initialize_sdcard")
     if not USE_SDCARD :
         return
@@ -126,67 +121,24 @@ def initialize_sdcard (mount_dir = "/sd") :
     except Exception as e :
         print (e)
         return None
-    gc.collect ()
+    PATH = mount_dir
     return mount_dir
 
 # end initialize_sdcard
 
-def display_text (text, image_ascii, x, y) :
+def display_text (font_img, text, x, y) :
     x_pos = x
     y_pos = y
     for char in text :
-        img = image_ascii [char]  # (img, width, height)
+        img, width, height = font_img [char]  # (img, width, height)
         if img is not None :
-            if x_pos + img [1] >= DISPLAY_WIDTH :
-                x_pos = x
-                y_pos += img [2]
-                if (y_pos + img [2]) >= DISPLAY_HEIGHT :
-                    break
-            display.draw_sprite (img [0], x_pos, y_pos, img [1], img [2])
-            x_pos += img [1]
-
-def flip_image (img, width, height) :
-    pixel_temp = bytearray (2)
-    top_pixel_idx = 0              # first pixel
-    bot_pixel_idx = len (img) - 2  # last pixel
-    while bot_pixel_idx > top_pixel_idx :
-        # save top pixel
-        pixel_temp [0] = img [top_pixel_idx]
-        pixel_temp [1] = img [top_pixel_idx + 1]
-        # bottom pixel to top pixel
-        img [top_pixel_idx] = img [bot_pixel_idx]
-        img [top_pixel_idx + 1] = img [bot_pixel_idx + 1]
-        # save pixel to bottom pixel
-        img [bot_pixel_idx] = pixel_temp [0]
-        img [bot_pixel_idx + 1] = pixel_temp [1]
-        top_pixel_idx += 2
-        bot_pixel_idx -= 2
-    
-def display_tarot (image_tarot,
-                    x = 0,
-                    y = 0) :
-    cards_displayed = []
-    x_pos = x
-    y_pos = y
-    for _ in range (3) :
-        while True :
-            card_idx = random.randint (0,21)
-            if card_idx not in cards_displayed :
-                break
-        cards_displayed.append (card_idx)
-        img, width, height = image_tarot [card_idx]  # (img, width, height)
-        if img is not None :
-            if True : # random.randint (0, 1) == 1 :
-                flip_image (img, width, height)
             if x_pos + width >= DISPLAY_WIDTH :
                 x_pos = x
-                y_pos += height + 4
+                y_pos += height
                 if (y_pos + height) >= DISPLAY_HEIGHT :
-                    return None
+                    break
             display.draw_sprite (img, x_pos, y_pos, width, height)
-            x_pos += width + 4
-        else :
-            return None
+            x_pos += width
 
 ################################################################################
 # MAIN
@@ -198,22 +150,11 @@ display = initialize_display ()
 initialize_sdcard ()
 
 # Regular
-tarot_150 = ImageExtract (f"{PATH}/tarot_150.bin")
 image_ascii_20 = ImageExtract (f"{PATH}/ascii_20.bin")
 image_ascii_30 = ImageExtract (f"{PATH}/ascii_30.bin")
-tarot_50 = ImageExtract (f"{PATH}/tarot_50.bin")
-tarot_100 = ImageExtract (f"{PATH}/tarot_100.bin")
-#for start_idx in range (0, 100, 3) :
-display.clear (BLACK)
-display_tarot (tarot_150)
+#image_ascfii_20.show ()
 
-sys.exit ()
-#image_ascii_30 = ImageExtract (f"{PATH}/pacifico_30.bin")
-#image_ascii_30 = ImageExtract (f"{PATH}/websymbols_20.bin")
-#image_ascii_30 = ImageExtract (f"{PATH}/armio_20.bin")
-#image_ascii_30 = ImageExtract (f"{PATH}/inter_30.bin")
-
-#image_extract_150.show ()
+# rename image ids to character id
 for font in [image_ascii_20, image_ascii_30] :
     for code in range(32, 127):
         char = chr(code)
@@ -221,19 +162,13 @@ for font in [image_ascii_20, image_ascii_30] :
         font.rename_id (image_id, char)
     font.set_default_image_id ("invalid")
 
-font = image_ascii_30
-#image_extract_150.show ()
-display.clear (BLACK)
-
-display_text ("0123456789.+-", font, 10, 10)
-
-display_text ("Curt Timmerman", font, 0, 50)
-#img, width, height = font ["ab"]
-#if img is not None :
-#    display.draw_sprite (img, 240, 50, width, height)
-display_text (LONG_TEXT, font, 0, 100)
-
-#display.clear (WHITE)
+# display small / large font
+for font in [image_ascii_20, image_ascii_30] :
+    display.clear (BLACK)
+    display_text (font, "0123456789.+-",  10, 10)
+    display_text (font, "Micropython", 0, 50)
+    display_text (font, LONG_TEXT, 0, 100)
+    time.sleep (5.0)
 
 image_ascii_20.shut_down ()
 image_ascii_30.shut_down ()

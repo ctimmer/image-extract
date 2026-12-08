@@ -1,8 +1,15 @@
 #
 
-python gen_ascii.py --fn SpaceMono-Bold.ttf --borders 4 6 --fixed
+TRUETYPE="SpaceMono-Bold.ttf"
+BORDERWIDTH=4
+BORDERHEIGHT=6
 
-python ../build_image_file.py --output extracts/ascii_20.bin -t 100 20 images/ascii/*
-python ../build_image_file.py --output extracts/ascii_30.bin -t 100 30 images/ascii/*
+python gen_ascii.py --fn "${TRUETYPE}" --borders $BORDERWIDTH $BORDERHEIGHT --fixed
+
+FH=20         # Font image height
+python ../build_image_file.py --output extracts/ascii_${FH}.bin -t 999 ${FH} images/ascii/*
+
+FH=30
+python ../build_image_file.py --output extracts/ascii_${FH}.bin -t 999 ${FH} images/ascii/*
 
 
