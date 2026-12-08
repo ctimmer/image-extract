@@ -1,0 +1,14 @@
+#
+
+# Small cards
+OUTPUT="extracts/cards_40.bin"
+THUMBNAIL="-t 40 40"
+
+python ../build_image_file.py --output ${OUTPUT} ${THUMBNAIL} images/playingcards/PDPlayingCards/*.png
+
+# Large cards
+OUTPUT="extracts/cards_80.bin"
+THUMBNAIL="-t 80 80"
+
+python ../build_image_file.py --output ${OUTPUT} ${THUMBNAIL} images/playingcards/PDPlayingCards/*.png
+
