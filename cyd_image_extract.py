@@ -38,6 +38,7 @@ from modules.ili9341 import Display, color565
 #from modules.xglcd_font import XglcdFont
 
 USE_SDCARD = True
+PATH = ""
 
 from image_extract import ImageExtract
 
@@ -104,6 +105,7 @@ SD_SCK_PIN = 18
 SD_CS_PIN = 5
 
 def initialize_sdcard (mount_dir = "/sd") :
+    global PATH
     #print ("initialize_sdcard")
     if not USE_SDCARD :
         return
@@ -122,6 +124,7 @@ def initialize_sdcard (mount_dir = "/sd") :
         print (e)
         return None
     gc.collect ()
+    PATH = mount_dir
     return mount_dir
 
 # end initialize_sdcard
@@ -134,40 +137,26 @@ display = initialize_display ()
 initialize_sdcard ()
 
 # Regular
-image_extract_150 = ImageExtract ("/sd/images_150.bin")
+ix_150 = ImageExtract (f"{PATH}/images_150.bin")
 # Alternate
-image_extract_100 = ImageExtract ()
-image_extract_100.initialize_image_file ("/sd/images_100.bin")
+ix_100 = ImageExtract ()
+ix_100.initialize_image_file (f"{PATH}/images_100.bin")
 
-# SD Card:
-#image_extract_150 = ImageExtract ("/sd/images_150.bin")
-#image_extract_100 = ImageExtract ("/sd/images_100.bin")
-
-def display_image_index_100 (image_idx : int, x : int = 0, y : int = 0) :
-    img = image_extract_100.get_image (image_idx)
+###
+def display_image (ix ,
+                   key : int|str ,
+                    x : int = 0 ,
+                    y : int = 0 ,
+                    field_wh = None) :
+    img, width, height = ix [key]
+    #print (img, width, height)
     if img is not None :
-        display.draw_sprite (img [0], x, y, img [1], img [2])
-def display_image_id_100 (image_name : str, x : int = 0, y : int = 0) :
-    img = image_extract_100.get_image_id (image_name)
-    if img is not None :
-        display.draw_sprite (img [0], x, y, img [1], img [2])
-def display_image_key_100 (key : int | str, x : int = 0, y : int = 0) :
-    img = image_extract_100 [key]
-    if img is not None :
-        display.draw_sprite (img [0], x, y, img [1], img [2])
-
-def display_image_index_150 (image_idx : int, x : int = 0, y : int = 0) :
-    img = image_extract_150.get_image (image_idx)
-    if img is not None :
-        display.draw_sprite (img [0], x, y, img [1], img [2])
-def display_image_id_150 (image_name : str, x : int = 0, y : int = 0) :
-    img = image_extract_150.get_image_id (image_name)
-    if img is not None :
-        display.draw_sprite (img [0], x, y, img [1], img [2])
-def display_image_key_150 (key : int | str, x : int = 0, y : int = 0) :
-    img = image_extract_150 [key]
-    if img is not None :
-        display.draw_sprite (img [0], x, y, img [1], img [2])
+        x_offset = 0
+        y_offset = 0
+        if field_wh is not None :
+            x_offset, y_offset = ix.center_image (field_wh [0], field_wh [1])
+            #print (x_offset, y_offset)
+        display.draw_sprite (img, x + x_offset, y + y_offset, width, height)
 
 #image_extract_150.show ()
 for ids in [
@@ -179,42 +168,55 @@ for ids in [
     ["mccarthy_Slide79", "bear"] ,
     ["mccarthy_Slide94", "river"]
     ] :
-    image_extract_100.rename_id (ids [0], ids [1])
-    image_extract_150.rename_id (ids [0], ids [1])
+    ix_100.rename_id (ids [0], ids [1])
+    ix_150.rename_id (ids [0], ids [1])
 #image_extract_150.show ()
 
-image_extract_100.set_default_image_id ("imagenotfound")
-image_extract_150.set_default_image_id ("imagenotfound")
+ix_100.set_default_image_id ("imagenotfound")
+ix_150.set_default_image_id ("imagenotfound")
 
 print ("Large images")
 display.clear (WHITE)
 #display_image_id_150 ("glacier", 5, 10) # only room for 2 images
 #display_image_id_150 ("mountain", 160, 10)
-display_image_id_150 ("bear", 5, 10)
-display_image_id_150 ("river", 160, 10)
+display_window = (DISPLAY_WIDTH // 2, DISPLAY_HEIGHT)
+display_image (ix_150, "bear", 0, 0, display_window)
+display_image (ix_150, "river", 160, 0, display_window)
 time.sleep (5)
 
 print ("Small images")
 display.clear (BLUE)
-display_image_index_100 (1, 0, 10)
-display_image_index_100 (2, 105, 10)
-display_image_index_100 (3, 210, 10)
-display_image_index_100 (4, 0, 115)
-display_image_index_100 (5, 105, 115)
-display_image_index_100 (6, 210, 115)
+field_wh = (DISPLAY_WIDTH // 3, DISPLAY_HEIGHT // 2)
+x_pos = 0
+y_pos = 0
+display_image (ix_100, 1, x_pos, y_pos, field_wh)
+x_pos += field_wh [0]
+display_image (ix_100, 2, x_pos, y_pos, field_wh)
+x_pos += field_wh [0]
+display_image (ix_100, 3, x_pos, y_pos, field_wh)
+
+x_pos = 0
+y_pos += field_wh [1]
+display_image (ix_100, 4, x_pos, y_pos, field_wh)
+x_pos += field_wh [0]
+display_image (ix_100, 5, x_pos, y_pos, field_wh)
+x_pos += field_wh [0]
+display_image (ix_100, 6, x_pos, y_pos, field_wh)
 time.sleep (5)
 
 print ("Mixed images")
 display.clear (BROWN)
-display_image_id_150 ("mountain", 20, 30)
-display_image_id_100 ("kennecott", 180, 30)
-display_image_id_100 ("iditarod", 180, 120)
+large_wh = (DISPLAY_WIDTH // 2, DISPLAY_HEIGHT)
+small_wh = (DISPLAY_WIDTH // 2, DISPLAY_HEIGHT // 2)
+display_image (ix_150, "mountain", 0, 0, large_wh)
+display_image (ix_100, "kennecott", 160, 0, small_wh)
+display_image (ix_100, "iditarod", 160, 120, small_wh)
 time.sleep (5)
 
 print ("Error images")
 display.clear (YELLOW_ORANGE)
-display_image_id_150 ("bad", 20, 30)
-display_image_index_100 (999, 180, 30)
+display_image (ix_150, "bad", 20, 30)
+display_image (ix_100, 999, 180, 30)
 
-image_extract_100.shut_down ()
-image_extract_150.shut_down ()
+ix_100.shut_down ()
+ix_150.shut_down ()

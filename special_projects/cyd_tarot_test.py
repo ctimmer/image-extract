@@ -82,13 +82,18 @@ YELLOW_ORANGE = color565 (255,179,67)
 touch_x = None
 touch_y = None
 # 3. Callback function triggered on touch interrupt
-def handle_touch(x, y):
+def handle_touch (x, y):
     global touch_x
     global touch_y
     if touch_x is None :
-        touch_x = x
-        touch_y = y
-        print(f"Touch detected at X: {x}, Y: {y}")
+        touch_x = DISPLAY_WIDTH - y
+        touch_y = DISPLAY_HEIGHT - x
+        #print(f"Touch detected at X: {touch_x}, Y: {touch_y}")
+def reset_touch () :
+    global touch_x
+    global touch_y
+    touch_y = None
+    touch_x = None
 
 def initialize_display () :
     #print ("initialize_display")
@@ -192,7 +197,7 @@ def display_tarot (image_tarot ,
     x_pos = x
     y_pos = y
     for card_idx in range (len (img_list)) :
-        img, width, height = image_tarot [card_idx]  # (img, width, height)
+        img, width, height = image_tarot [img_list [card_idx]]  # (img, width, height)
         if img is not None :
             if random.randint (0, 99) <= 50 :
                 #flip_image (img, width, height)
@@ -315,7 +320,10 @@ def display_reading () :
         display_text (font, text, x_pos, y_pos, color_change)
         x_pos += 106
 
+################################################################################
+
 display_setup ()
+
 while True :
     if touch_x is not None :
         display_reading ()
