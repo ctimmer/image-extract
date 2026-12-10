@@ -192,15 +192,14 @@ class ImageExtract :
             return None
         #
         img = ImageExtract.buffer
-        length = len (ImageExtract.buffer_view) // 2 # 16 bit
-        for img_idx in range (0, length, 2) :
+        for img_idx in range (0, ImageExtract.buffer_image_length, 2) :
             buffer_color = (img [img_idx] << 8) | img [img_idx+1]
             if buffer_color in color_dict :
                 new_color = color_dict [buffer_color]
                 img [img_idx] = (new_color & 0xff00) >> 8
                 img [img_idx + 1] = new_color & 0xff
         #
-        return ImageExtract.buffer_view
+        return ImageExtract.buffer_image_length
 
     def rotate_image_180 (self) :
         """Rotate the buffer image 180 degrees
@@ -217,7 +216,7 @@ class ImageExtract :
         image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
         pixel_temp = bytearray (2)     # bytes per pixel
         top_pixel_idx = 0              # first pixel
-        bot_pixel_idx = len (ImageExtract.buffer_view) - 2  # last pixel
+        bot_pixel_idx = ImageExtract.buffer_image_length - 2 # last pixel
         while bot_pixel_idx > top_pixel_idx :
             # save top pixel
             pixel_temp [0] = img [top_pixel_idx]

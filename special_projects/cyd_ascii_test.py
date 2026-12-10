@@ -126,7 +126,7 @@ def initialize_sdcard (mount_dir = "/sd") :
 
 # end initialize_sdcard
 
-def display_text (font_img, text, x, y) :
+def display_text (font_img, text, x, y, colors = None) :
     x_pos = x
     y_pos = y
     for char in text :
@@ -137,6 +137,8 @@ def display_text (font_img, text, x, y) :
                 y_pos += height
                 if (y_pos + height) >= DISPLAY_HEIGHT :
                     break
+            if colors is not None :
+                font_img.change_image_colors (colors)
             display.draw_sprite (img, x_pos, y_pos, width, height)
             x_pos += width
 
@@ -145,7 +147,7 @@ def display_text (font_img, text, x, y) :
 ################################################################################
 
 LONG_TEXT = "The quick brown fox jumps over the lazy dog"
-
+RED_CHAR = {BLACK : RED}
 display = initialize_display ()
 initialize_sdcard ()
 
@@ -166,7 +168,7 @@ for font in [image_ascii_20, image_ascii_30] :
 for font in [image_ascii_20, image_ascii_30] :
     display.clear (BLACK)
     display_text (font, "0123456789.+-",  10, 10)
-    display_text (font, "Micropython", 0, 50)
+    display_text (font, "Micropython", 0, 50, RED_CHAR)
     display_text (font, LONG_TEXT, 0, 100)
     time.sleep (5.0)
 

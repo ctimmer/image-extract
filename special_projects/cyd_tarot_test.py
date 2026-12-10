@@ -81,7 +81,7 @@ YELLOW_ORANGE = color565 (255,179,67)
 #
 touch_x = None
 touch_y = None
-# 3. Callback function triggered on touch interrupt
+# Callback function triggered on touch interrupt
 def handle_touch (x, y):
     global touch_x
     global touch_y
@@ -111,8 +111,8 @@ def initialize_display () :
                         height = DISPLAY_HEIGHT ,
                         rotation = DISPLAY_ROTATION)
         # Turn on display backlight
-        backlight = Pin(DISPLAY_BACKLIGHT_PIN, Pin.OUT)
-        backlight.on()
+        backlight = Pin (DISPLAY_BACKLIGHT_PIN, Pin.OUT)
+        backlight.on ()
         # 
         spi_touch = SoftSPI (baudrate = TOUCH_BAUDRATE,
                             sck = Pin (TOUCH_SCK_PIN),
@@ -215,22 +215,6 @@ def display_tarot (image_tarot ,
     return flip_ret
 
 #-------------------------------------------------------------------------------
-change_default = {          # White text, black backgroud
-    BLACK : WHITE ,         # from color : to color
-    WHITE : BLACK
-    }
-def image_change_colors_16 (mv_img,
-                            width,
-                            height,
-                            color_dict = change_default) :
-    length = (width * height) * 2  # 16 bit
-    idx = 0
-    for idx in range (0, length, 2) :
-        buffer_color = (mv_img [idx] << 8) | mv_img [idx+1]
-        if buffer_color in color_dict :
-            new_color = color_dict [buffer_color]
-            mv_img [idx] = (new_color & 0xff00) >> 8
-            mv_img [idx + 1] = new_color & 0xff
 
 TAROT_IDS = [
     "fool" ,
@@ -296,15 +280,15 @@ def display_reading () :
             card_list.append (card_idx)
 
     display.clear (WHITE)
-    display_text (font, "Your daily tarot reading", 30, 10)
+    display_text (font, "Your daily tarot reading", 30, 5)
     cards_flipped = display_tarot (tarot,
                                     card_list ,
                                     16 ,
-                                    40 ,
+                                    30 ,
                                     spacing = 26)
 
     x_pos = 6
-    y_pos = 200
+    y_pos = 182
     for list_idx, card_idx in enumerate (card_list) :
         text = TAROT_IDS [card_idx]
         text_len = len (text)
@@ -319,6 +303,7 @@ def display_reading () :
         # display card name
         display_text (font, text, x_pos, y_pos, color_change)
         x_pos += 106
+    display_text (font, "Quit", 140, 215)
 
 ################################################################################
 
@@ -326,9 +311,13 @@ display_setup ()
 
 while True :
     if touch_x is not None :
+        if touch_y >= 210 :
+            break
         display_reading ()
-        touch_y = None
-        touch_x = None
+        reset_touch ()
+    time.sleep (0.1)
+
+display_text (font, "Bye  ", 140, 215)
 
 image_ascii_20.shut_down ()
 image_ascii_30.shut_down ()
