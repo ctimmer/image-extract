@@ -27,9 +27,15 @@ __cyd_ascii_test.py__ Creates 2 image_extract input files.
         - extracts/ascii_30.bin image characters 30 pixels height
         - Copy these 2 files to your micropython device
 
-- run "cyd_ascii_test.py" on device
-  - displays
+run "cyd_ascii_test.py" on device
 
+Smaller font
+
+![small font](./images/ascii_text_1.png)
+
+Larger font
+
+![large font](./images/ascii_text_2.png)
 
 __gen_ascii.py__ Builds raw character images from ttf/otf truetype files.
 
