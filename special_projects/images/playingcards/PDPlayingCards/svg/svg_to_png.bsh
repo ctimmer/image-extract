@@ -1,0 +1,10 @@
+#
+# convert svg files to png, specifing height
+
+HEIGHT=200
+
+for file in ../*.svg; do
+    echo "Processing $file"
+    #echo "${file%.*}"
+    rsvg-convert -h $HEIGHT -a "${file}" -o "${file%.*}".png
+done

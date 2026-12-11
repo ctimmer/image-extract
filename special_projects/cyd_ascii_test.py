@@ -126,7 +126,11 @@ def initialize_sdcard (mount_dir = "/sd") :
 
 # end initialize_sdcard
 
-def display_text (font_img, text, x, y, colors = None) :
+def display_text (font_img : ImageExtract ,
+                  text : str ,
+                  x : int ,
+                  y : int,
+                  colors : dict = None) :
     x_pos = x
     y_pos = y
     for char in text :
