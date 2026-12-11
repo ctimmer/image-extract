@@ -2,9 +2,9 @@
 from pathlib import Path
 import shutil
 
-DEBUG = True
+DEBUG = False
 
-source_glob = "*.svg"
+source_glob = "*.png"
 source_dir = Path ("./")
 destination_dir = Path ("../")
 copy_count = 0
@@ -37,3 +37,4 @@ for src_path in source_dir.glob(source_glob):
         copy_count += 1
 
 print ("images copied:", copy_count)
+
