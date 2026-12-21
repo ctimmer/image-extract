@@ -2,6 +2,15 @@
 
 Merge / Extract raw images for micropython displays
 
+## Table of Contents
+- [image-extract](#image-extract)
+  - [Table of Contents](#table-of-contents)
+  - [Quick start](#quick-start)
+  - [Applications](#applications)
+  - [Best Practices](#best-practices)
+  - [Files](#files)
+  - [Developer Notes](#developer-notes)
+
 ## Quick start
 
 - If you have a CheapYellowDisplay (320x240, ili9341)
@@ -64,6 +73,22 @@ __image_extract.py__ ImageExtract module. Extracts raw images from extract file 
   - __get_image_id (image_id)__
     - image_id id of raw image to be returned.
     - returns (image, width, height) (success) or None (failed).
+  - __change_image_colors (color_dict)__
+    - change 1 or colors in the image buffer
+    - color_dict format:
+      - {img_color_1 : new_color_1, img_color_2 : new_color_2, ...}
+  - __rotate_image_180 ()__
+    - Turns the buffer image upside down,
+    - returns (image, width, height) (success) or None (failed).
+  - __rotate_image_90 (minus_90 = False)__
+    - Rotates buffer image 90 degrees or -90 if minus_90 is true
+    - An in-place transformation is used to minimize memory usage.
+    - returns (image, width, height) (success) or None (failed).
+  - __rotate_image (degrees)__
+    - Args:
+      - degrees: 0, 90, 180, 270, -90
+    - returns (image, width, height) (success) or None (failed).
+  - __center_image (width, height)__
   - __set_default_image (image_idx)__
     - Sets the default image index to image_idx
     - If the requested image is not found, this image will be returned instead.
@@ -88,9 +113,8 @@ __image_extract.py__ ImageExtract module. Extracts raw images from extract file 
 
 __test_image_extract.py__ Test ImageExtract without a display.
 
-All display calls with parameters are printed
-
-class print output is preceded with an '*'
+- All display calls with parameters are printed
+- class print output is preceded with an '*'
 
 __cyg_image_extract.py__ Test ImageExtract with a Cheap Yellow Display (240x320)
 
@@ -114,3 +138,18 @@ __cyg_image_extract.py__ Test ImageExtract with a Cheap Yellow Display (240x320)
     - Ascii - 10 digit file offset to raw file(s) parameters.
     - Binary - Raw images from the converted picture files.
     - Ascii - json object containing offset, length, width, height of the embedded raw files.
+
+## Developer Notes
+
+__rotate_image_90__ in-place transformation
+
+- The following is repeated until all the pixels have been updated (starting with source image index 0 r=0,c=0) 
+  - Determine the transformation pixel index (with a standard algorithm) of the destination.
+  - if the destination location has all ready been updated start over with the next source image index that has not been updated
+  - Save the destination pixel data and move the source pixel information to the destination.
+  - The destination pixel index now becomes the source pixel index.
+- This update sequence works because
+  - The pixel update chain will always be unique to that set of pixels.
+  - The chain always ends at the first pixel of the update chain.
+- A bit array (class PixelState) is used to keep track of the updated pixels.
+- In my testing so far this has worked correctly. I have no formal proof that this transformation will work in all cases.

@@ -26,8 +26,187 @@
 #
 # Cheap Yellow Display - ImageExtract demo
 #
+import sys
 import gc
 import json
+import time
+
+class PixelState :
+    def __init__ (self) :
+        self.stdout = sys.stdout
+        self.bit_array = None
+        self.bit_array_size = None
+        self.array_element_bits = 32
+        self.width = None
+        self.height = None
+        self.size = None
+        self.all_false = 0x00000000
+        self.all_true = 0xffffffff
+        #self.reset ()
+
+    def init (self,
+              width ,
+              height ,
+              state = None) :
+        self.width = width
+        self.height = height
+        init_state = self.all_false
+        if state :
+            init_state = self.all_true
+        self.size = self.width * self.height
+        self.bit_array_size = ((self.size + (self.array_element_bits - 1)) \
+                                 // self.array_element_bits)
+        self.bit_array = [init_state] * self.bit_array_size
+        '''
+        print ("w:", self.width ,
+               "h:", self.height ,
+               "s:", self.size ,
+               "bas:", len (self.bit_array) 
+               )
+        '''
+        return self.size
+
+    def clear (self) :
+        self.bit_array = None
+        self.width = None
+        self.height = None
+        self.size = None
+
+    def set_index_state (self,
+                         index : int ,
+                         state : bool) -> bool :
+        array_idx = index >> 5      # index // 32
+        bit_offset = index & 31     # index % 32
+        array_value = self.bit_array [array_idx]
+        #print (self.display_element (array_value, "el bef"))
+        if state :
+            change_pat = 1 << bit_offset
+            #self.print (self.display_element (change_pat, "up pat"))
+            array_value |= change_pat
+        else :
+            change_pat = 0xffffffff ^ (1 << bit_offset)
+            #print (self.display_element (change_pat, "up pat"))
+            array_value &= change_pat
+        #print (self.display_element (array_value, "el aft"))
+        self.bit_array [array_idx] = array_value
+        return state
+    def get_index_state (self, index : int) -> bool :
+        #print ("gis:", index)
+        array_idx = index >> 5      # index // 32
+        bit_offset = index & 31    # index % 32
+        return ((self.bit_array [array_idx] >> bit_offset) & 1) != 0
+
+    def set_rc_state (self,
+                      row : int ,
+                      column : int ,
+                      state : bool = True) :
+        return self.set_index_state (self.rc_to_index (row, column), state)
+    def get_rc_state (self, row, column) :
+        return self.get_index_state (self.rc_to_index (row, column))
+    def rc_to_index (self, row, column) :
+        return (row * self.width) + column
+
+    def get_first_state (self ,
+                         state : bool = False ,
+                         index : int = 0) :
+        if index >= self.size :
+            return None
+        test_elem = self.all_true
+        test_value = 0x00
+        if state :
+            test_elem = self.all_false
+            test_value = 0x01
+        start_idx = index >> 5      # index // 32
+        #bit_offset = index % 32 # & 31    # index % 32
+        #print ("idx,bo", index, bit_offset)
+        array_value = None
+        for array_idx in range (start_idx, (self.bit_array_size)) :
+            if self.bit_array [array_idx] != test_elem :
+                array_value = self.bit_array [array_idx]
+                break
+        #if array_idx >= self.bit_array_size :
+        if array_value is None :
+            return None
+        #array_value = self.bit_array [array_idx]
+        for bit_pos in range (0, 32) :
+            if (array_value & 0x00000001) == test_value :
+                break
+            array_value >>= 1
+        ret_index = (array_idx * 32) + bit_pos
+        if ret_index >= self.size :
+            return None
+        return ret_index
+
+    def display_element (self ,
+                         element_value : int ,
+                         name = "") :
+        split_width = 8
+        bits = f"{element_value:032b}"
+        return_str = ""
+        if len (name) > 0 :
+            return_str = name + ": "
+        for idx in range (0, 32, split_width) :
+            if idx > 0 :
+                return_str += "_"
+            return_str += bits [idx:idx + split_width]
+        return return_str
+
+class PixelStateValidate (PixelState) :
+    def __init__ (self) :
+        super().__init__ ()
+
+    def test_index (self ,
+                    index : int) :
+        if self.bit_array is None :
+            raise RuntimeError("PixelState not initialized")
+        if index < 0 \
+        or index >= self.size :
+            raise RuntimeError(f"Bit index ({index}) out of range")
+
+    def test_rc (self ,
+                 row : int ,
+                 column : int) :
+        if self.bit_array is None :
+            raise RuntimeError("PixelState not initialized")
+        if row < 0 \
+        or row >= self.height \
+        or column < 0 \
+        or column >= self.width :
+            raise RuntimeError("Row ({row}), Column ({column}) out of bounds")
+
+    def init (self ,
+              width : int ,
+              height : int ,
+              state : bool = None) :
+        if width < 0 \
+        or width > 500 \
+        or height < 0 \
+        or height > 500 :
+            raise RuntimeError("Width ({width}), Height ({height}) out of bounds")
+        return super().init (width, height, state)
+    #
+    def set_index_state (self ,
+                         index : int ,
+                         state : bool) -> bool :
+        self.test_index (index)
+        return super().set_index_state (index, state)
+    def get_index_state (self, index : int) :
+        self.test_index (index)
+        return super().get_index_state (index)
+    def set_rc_state (self ,
+                      row : int ,
+                      column : int ,
+                      state : bool = True) :
+        self.test_rc (row, column)
+        return super().set_rc_state (row, column, state)
+    def get_rc_state (self, row : int , column : int) :
+        self.test_rc (row, column)
+        return super().get_rc_state (row, column)
+    def rc_to_index (self, row : int, column : int) :
+        self.test_rc (row, column)
+        return super().rc_to_index (row, column)
+
+## end PixelState
 
 class ImageExtract :
     """Provides simple access to raw images.
@@ -42,17 +221,20 @@ class ImageExtract :
     buffer_view = None        # memory_view for partial reads
     buffer_image_length = 0   # no image loaded
     buffer_image_index = None
+    buffer_image_width = None
+    buffer_image_height = None
 
     def __init__ (self ,
-                  image_file_name : str = None
+                  image_file_name : str = None ,
+                  stdout = sys.stdout
                   ) :
         """ Initializes attributes and image_file (optional)
 
         Args:
             images_file_name (optional) file containing raw images
         """
-        #print ("ImageExtract : __init__")
-        
+        self.stdout = stdout
+        #self.print ("ImageExtract : __init__")
         self.image_file = None
         self.image_config = None
         self.image_count = 0
@@ -108,8 +290,8 @@ class ImageExtract :
             params = self.image_file.read ().decode ()
             self.image_config = json.loads (params)
         except Exception as e :
-            print ("initialize_image_file:", image_file_name)
-            print ("initialize_image_file:", e)
+            self.print ("initialize_image_file:", image_file_name)
+            self.print ("initialize_image_file:", e)
             return
 
         self.image_count = self.image_config ["count"]
@@ -132,7 +314,7 @@ class ImageExtract :
             delete_old_id: True deletes old id entry
         """
         if old_id not in self.image_config ["image_ids"] :
-            print ("missing:", old_id)
+            self.print ("missing:", old_id)
             return None
         self.image_config ["image_ids"][new_id] \
             = self.image_config ["image_ids"][old_id]
@@ -150,7 +332,7 @@ class ImageExtract :
 
     def get_image_data (self ,
                         image_idx : int) :
-        #print ("get_image_data")
+        #self.print ("get_image_data")
         if image_idx < 0 \
         or image_idx >= self.image_count :
             return None
@@ -159,7 +341,7 @@ class ImageExtract :
     def get_image (self ,
                    image_idx : int ,
                    no_default_image = False) :
-        #print ("get_image")
+        #self.print ("get_image")
         image_data = self.get_image_data (image_idx)
         if image_data is None :
             if no_default_image :
@@ -171,9 +353,11 @@ class ImageExtract :
         read_length = self.image_file.readinto (ImageExtract.buffer_view [:img_length])
         ImageExtract.buffer_image_length = img_length
         ImageExtract.buffer_image_index = image_idx
+        ImageExtract.buffer_image_width = image_data ["w"]
+        ImageExtract.buffer_image_height = image_data ["h"]
         return ImageExtract.buffer_view [:image_data ["l"]], \
-                                        image_data ["w"], \
-                                        image_data ["h"]
+                                        ImageExtract.buffer_image_width , \
+                                        ImageExtract.buffer_image_height
 
     def change_image_colors (self, color_dict) :
         """Change the buffer colors
@@ -210,6 +394,7 @@ class ImageExtract :
             width - image width
             height - image height
         """
+        #self.print ("rotate_image_180:")
         if ImageExtract.buffer_view is None :
             return self.image_error
         img = ImageExtract.buffer      # bytearray buffer
@@ -230,9 +415,93 @@ class ImageExtract :
             top_pixel_idx += 2
             bot_pixel_idx -= 2
         #
+        return ImageExtract.buffer_view [:image_data ["l"]] , \
+                                        ImageExtract.buffer_image_width , \
+                                        ImageExtract.buffer_image_height
+
+    #self.print ("size:", pixel_state.size)
+    def rotate_image_90 (self,
+                           minus_90 : bool = False) :
+        #self.print ("rotate_image_90:", minus_90)
+        if ImageExtract.buffer_view is None :
+            return self.image_error
+        img = ImageExtract.buffer      # bytearray buffer
+        image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
+        src_width = ImageExtract.buffer_image_width
+        src_height = ImageExtract.buffer_image_height
+        dest_width = src_height
+        dest_height = src_width
+        #self.print (f"src:{src_width},{src_height} dest:{dest_width},{dest_height}")
+        pixel_bytes = 2
+        pixel_state = PixelState ()
+        pixel_state.init (src_width, src_height)
+        size = src_width * src_height
+        #
+        update_idx = 0         # pixel_state.get_first_state (False)
+        update_count = 0
+        pixel_hold = bytearray (pixel_bytes * 2)  # 2 entries
+        pixel_hold [0] = img [update_idx]
+        pixel_hold [1] = img [update_idx + 1]
+        while update_idx is not None :
+            src_idx = update_idx
+            pixel_hold [0] = img [update_idx]
+            pixel_hold [1] = img [update_idx + 1]
+            while True :
+                #
+                old_col = (src_idx // pixel_bytes) % src_width
+                old_row = (src_idx // pixel_bytes) // src_width
+                #self.print ("# src_idx:", src_idx, "old:", "c:", old_col, "r:", old_row)
+                if minus_90 :
+                    new_col = old_row
+                    new_row = (src_width - 1) - old_col
+                else :
+                    new_col = (src_height - 1) - old_row
+                    new_row = old_col
+                dest_idx = ((new_row * dest_width) + new_col) * pixel_bytes
+                dest_state_idx = dest_idx // pixel_bytes
+                #
+                if pixel_state.get_index_state (dest_state_idx) :
+                    break
+                ## self.print ("src_idx, dest_idx", src_idx, dest_idx)
+                pixel_hold [2] = img [dest_idx]
+                pixel_hold [3] = img [dest_idx + 1]
+                img [dest_idx] = pixel_hold [0]
+                img [dest_idx + 1] = pixel_hold [1]
+                update_count += 1
+                pixel_state.set_index_state (dest_state_idx, True)
+                #
+                src_idx = dest_idx
+                pixel_hold [0] = pixel_hold [2]
+                pixel_hold [1] = pixel_hold [3]
+            #
+            if update_count >= size :
+                break         # All done
+            #pixel_state.set_index_state (update_idx, True)
+            update_idx = pixel_state.get_first_state (False, (update_idx) // 2)
+            if update_idx is not None :
+                update_idx *= pixel_bytes
+        pixel_state.clear ()
+        ImageExtract.buffer_image_width = dest_width
+        ImageExtract.buffer_image_height = dest_height
         return ImageExtract.buffer_view [:image_data ["l"]], \
-                                        image_data ["w"], \
-                                        image_data ["h"]
+                                        ImageExtract.buffer_image_width , \
+                                        ImageExtract.buffer_image_height
+
+    def rotate_image (self, degrees) :
+        if degrees == 180 :
+            return self.rotate_image_180 ()
+        elif degrees == 90 :
+            return self.rotate_image_90 ()
+        elif degrees == 270 \
+        or degrees == -90 :
+            return self.rotate_image_90 (minus_90 = True)
+        elif degrees == 0 :
+            image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
+            return ImageExtract.buffer_view [:image_data ["l"]] , \
+                                            ImageExtract.buffer_image_width , \
+                                            ImageExtract.buffer_image_height
+        #
+        return self.image_error
 
     def center_image (self, width, height) :
         """Center buffer image in width,height display field
@@ -251,10 +520,10 @@ class ImageExtract :
             return None, None
         x_offset = 0
         y_offset = 0
-        if image_data ["w"] < width :
-            x_offset = (width - image_data ["w"]) // 2
-        if image_data ["h"] < height :
-            y_offset = (height - image_data ["h"]) // 2
+        if ImageExtract.buffer_image_width < width :
+            x_offset = (width - ImageExtract.buffer_image_width) // 2
+        if ImageExtract.buffer_image_height < height :
+            y_offset = (height - ImageExtract.buffer_image_height) // 2
         return x_offset, y_offset
 
     def get_image_id (self,
@@ -307,16 +576,30 @@ class ImageExtract :
 
     def show (self) :
         for _, (img_id, image_idx) in enumerate (self.image_config ["image_ids"].items ()) :
-            print (img_id, image_idx)
+            self.print (img_id, image_idx)
             image_data = self.get_image_data (image_idx)
             length = image_data ["l"]
             width = image_data ["w"]
             height = image_data ["h"]
-            print (f"  {length} {width} {height}")
+            self.print (f"  {length} {width} {height}")
 
     def shut_down (self) :
         if self.image_file is not None :
             self.image_file.close ()
         self.initialize_image_file (None)
+        #if self.stdout is not None :
+        #    self.stdout.close ()
+
+    def print (self, *args, **kwargs) :
+        """ Internal print function, alloows output to file
+        Args:
+            Standard print argments
+            "file": overrides output to self.stdout
+        """
+        if self.stdout is None :
+            return
+        if "file" not in kwargs :
+            kwargs ["file"] = self.stdout
+        print (*args, **kwargs)
 
 # end ImageExtract
