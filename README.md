@@ -10,6 +10,7 @@ Merge / Extract raw images for micropython displays
   - [Best Practices](#best-practices)
   - [Files](#files)
   - [Developer Notes](#developer-notes)
+  - [Credits](#credits)
 
 ## Quick start
 
@@ -153,3 +154,11 @@ __rotate_image_90__ in-place transformation
   - The chain always ends at the first pixel of the update chain.
 - A bit array (class PixelState) is used to keep track of the updated pixels.
 - In my testing so far this has worked correctly. I have no formal proof that this transformation will work in all cases.
+
+## Credits
+
+[Playing Card images](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards/tree/main)
+
+[Tarot Card images](https://opengameart.org/content/tarot-cards-major-arcana)
+
+[Truetype Font files](https://www.fontsquirrel.com/fonts/list/find_fonts?filter%5Bsettings%5D%5B0%5D=show_more_tags&sort=recent)

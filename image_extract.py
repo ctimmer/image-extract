@@ -45,9 +45,9 @@ class PixelState :
         #self.reset ()
 
     def init (self,
-              width ,
-              height ,
-              state = None) :
+              width : int ,
+              height : int ,
+              state : bool = None) :
         self.width = width
         self.height = height
         init_state = self.all_false
@@ -78,16 +78,16 @@ class PixelState :
         array_idx = index >> 5      # index // 32
         bit_offset = index & 31     # index % 32
         array_value = self.bit_array [array_idx]
-        #print (self.display_element (array_value, "el bef"))
+        #print (self.element_format (array_value, "el bef"))
         if state :
             change_pat = 1 << bit_offset
-            #self.print (self.display_element (change_pat, "up pat"))
+            #self.print (self.element_format (change_pat, "up pat"))
             array_value |= change_pat
         else :
             change_pat = 0xffffffff ^ (1 << bit_offset)
-            #print (self.display_element (change_pat, "up pat"))
+            #print (self.element_format (change_pat, "up pat"))
             array_value &= change_pat
-        #print (self.display_element (array_value, "el aft"))
+        #print (self.element_format (array_value, "el aft"))
         self.bit_array [array_idx] = array_value
         return state
     def get_index_state (self, index : int) -> bool :
@@ -109,26 +109,45 @@ class PixelState :
     def get_first_state (self ,
                          state : bool = False ,
                          index : int = 0) :
+        """ find first False/True value in self.bit_array
+        Args:
+            state: state (True/False) to find. default: False
+            index: starting index. default: 0
+        Returns:
+            first bit index that matches state (success)
+            None: failed to find matching state
+        """
         if index >= self.size :
             return None
         test_elem = self.all_true
-        test_value = 0x00
+        test_value = 0x00              # default to False
         if state :
             test_elem = self.all_false
-            test_value = 0x01
-        start_idx = index >> 5      # index // 32
-        #bit_offset = index % 32 # & 31    # index % 32
-        #print ("idx,bo", index, bit_offset)
+            test_value = 0x01          # First True
+        start_idx = index >> 5         # index // 32
+        bit_offset = index & 31        # index % 32
+        #
+        if bit_offset > 0 :
+            array_value = self.bit_array [start_idx] >> bit_offset
+            if state :
+                if array_value == 0 :
+                    start_idx += 1
+                    bit_offset = 0
+            else :
+                mask = self.all_true >> bit_offset
+                if array_value & (self.all_true >> bit_offset) != 0 :
+                    start_idx += 1
+                    bit_offset = 0
+        #
         array_value = None
         for array_idx in range (start_idx, (self.bit_array_size)) :
             if self.bit_array [array_idx] != test_elem :
                 array_value = self.bit_array [array_idx]
                 break
-        #if array_idx >= self.bit_array_size :
         if array_value is None :
             return None
-        #array_value = self.bit_array [array_idx]
-        for bit_pos in range (0, 32) :
+        array_value >>= bit_offset
+        for bit_pos in range (bit_offset, 32) :
             if (array_value & 0x00000001) == test_value :
                 break
             array_value >>= 1
@@ -137,9 +156,14 @@ class PixelState :
             return None
         return ret_index
 
-    def display_element (self ,
+    def element_format (self ,
                          element_value : int ,
                          name = "") :
+        """ Format integer to bit: bbbbbbbb_bbbbbbbb_bbbbbbbb_bbbbbbbb
+        Args:
+            element_value: integer to be formatted
+            name: optional text to be prepended to bit format
+        """
         split_width = 8
         bits = f"{element_value:032b}"
         return_str = ""
@@ -391,14 +415,14 @@ class ImageExtract :
         
         Returns:
             buffer image - For displaying
-            width - image width
-            height - image height
+            width - rotated image width
+            height - rotated image height
         """
         #self.print ("rotate_image_180:")
         if ImageExtract.buffer_view is None :
             return self.image_error
         img = ImageExtract.buffer      # bytearray buffer
-        image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
+        #image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
         pixel_temp = bytearray (2)     # bytes per pixel
         top_pixel_idx = 0              # first pixel
         bot_pixel_idx = ImageExtract.buffer_image_length - 2 # last pixel
@@ -415,22 +439,34 @@ class ImageExtract :
             top_pixel_idx += 2
             bot_pixel_idx -= 2
         #
-        return ImageExtract.buffer_view [:image_data ["l"]] , \
+        return ImageExtract.buffer_view [:ImageExtract.buffer_image_length] , \
                                         ImageExtract.buffer_image_width , \
                                         ImageExtract.buffer_image_height
 
-    #self.print ("size:", pixel_state.size)
     def rotate_image_90 (self,
                            minus_90 : bool = False) :
+        """Rotate buffer image 90/-90 degrees
+        Args:
+            minus_90: True rotate image -90 degrees. Default: False
+        Returns:
+            image, width, length
+        """
         #self.print ("rotate_image_90:", minus_90)
         if ImageExtract.buffer_view is None :
             return self.image_error
         img = ImageExtract.buffer      # bytearray buffer
-        image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
+        #image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
         src_width = ImageExtract.buffer_image_width
         src_height = ImageExtract.buffer_image_height
         dest_width = src_height
         dest_height = src_width
+        if src_width <= 1 \
+        or src_height <= 1 :
+            ImageExtract.buffer_image_width = dest_width
+            ImageExtract.buffer_image_height = dest_height
+            return ImageExtract.buffer_view [:ImageExtract.buffer_image_length], \
+                                            ImageExtract.buffer_image_width , \
+                                            ImageExtract.buffer_image_height
         #self.print (f"src:{src_width},{src_height} dest:{dest_width},{dest_height}")
         pixel_bytes = 2
         pixel_state = PixelState ()
@@ -440,11 +476,9 @@ class ImageExtract :
         update_idx = 0         # pixel_state.get_first_state (False)
         update_count = 0
         pixel_hold = bytearray (pixel_bytes * 2)  # 2 entries
-        pixel_hold [0] = img [update_idx]
-        pixel_hold [1] = img [update_idx + 1]
         while update_idx is not None :
             src_idx = update_idx
-            pixel_hold [0] = img [update_idx]
+            pixel_hold [0] = img [update_idx]      # src pixel to hold
             pixel_hold [1] = img [update_idx + 1]
             while True :
                 #
@@ -463,15 +497,15 @@ class ImageExtract :
                 if pixel_state.get_index_state (dest_state_idx) :
                     break
                 ## self.print ("src_idx, dest_idx", src_idx, dest_idx)
-                pixel_hold [2] = img [dest_idx]
+                pixel_hold [2] = img [dest_idx]      # save dest pixel
                 pixel_hold [3] = img [dest_idx + 1]
-                img [dest_idx] = pixel_hold [0]
+                img [dest_idx] = pixel_hold [0]      # update dest pixel
                 img [dest_idx + 1] = pixel_hold [1]
                 update_count += 1
                 pixel_state.set_index_state (dest_state_idx, True)
                 #
                 src_idx = dest_idx
-                pixel_hold [0] = pixel_hold [2]
+                pixel_hold [0] = pixel_hold [2]      # dest pixel to src
                 pixel_hold [1] = pixel_hold [3]
             #
             if update_count >= size :
@@ -483,11 +517,15 @@ class ImageExtract :
         pixel_state.clear ()
         ImageExtract.buffer_image_width = dest_width
         ImageExtract.buffer_image_height = dest_height
-        return ImageExtract.buffer_view [:image_data ["l"]], \
+        return ImageExtract.buffer_view [:ImageExtract.buffer_image_length], \
                                         ImageExtract.buffer_image_width , \
                                         ImageExtract.buffer_image_height
 
     def rotate_image (self, degrees) :
+        """ Rotate buffer image
+        Args:
+            degrees: values 0, 90, 180, 270, -90
+        """
         if degrees == 180 :
             return self.rotate_image_180 ()
         elif degrees == 90 :
@@ -496,8 +534,8 @@ class ImageExtract :
         or degrees == -90 :
             return self.rotate_image_90 (minus_90 = True)
         elif degrees == 0 :
-            image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
-            return ImageExtract.buffer_view [:image_data ["l"]] , \
+            #image_data = self.image_config ["images"] [ImageExtract.buffer_image_index]
+            return ImageExtract.buffer_view [:ImageExtract.buffer_image_length] , \
                                             ImageExtract.buffer_image_width , \
                                             ImageExtract.buffer_image_height
         #
@@ -515,8 +553,8 @@ class ImageExtract :
         """
         if ImageExtract.buffer_image_index is None :
             return None, None
-        image_data = self.get_image_data (ImageExtract.buffer_image_index)
-        if image_data is None :
+        #image_data = self.get_image_data (ImageExtract.buffer_image_index)
+        if ImageExtract.buffer_view is None :
             return None, None
         x_offset = 0
         y_offset = 0
